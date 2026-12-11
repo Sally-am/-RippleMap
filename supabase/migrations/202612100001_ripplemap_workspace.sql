@@ -28,3 +28,5 @@ create policy "Users update their own RippleMap workspace"
 
 comment on table public.ripplemap_workspaces is
   'User-owned RippleMap demo workspace state. Payloads may contain illustrative scenario data and must not be treated as validated business results.';
+
+-- Trigger the Supabase GitHub production migration workflow.
