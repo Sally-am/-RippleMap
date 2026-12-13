@@ -45,7 +45,7 @@ server.listen(0, '127.0.0.1', async () => {
     const served = await response.text();
     assert.equal(response.status, 200);
     assert.ok(served.includes('RippleMap'));
-    console.log('PASS: inline JavaScript parses; all six screens exist; PII=70, NII=48, initial readiness=0 and three completed gates=38; actuals remain unavailable; no out-of-scope content; HTTP demo responds.');
+    console.log('PASS: inline JavaScript parses; all six screens exist; PII=70, NII=48, initial readiness=0; actuals remain unavailable; no out-of-scope content; HTTP demo responds.');
   } catch (error) {
     console.error(error);
     process.exitCode = 1;
