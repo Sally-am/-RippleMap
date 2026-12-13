@@ -1,14 +1,16 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, resolve, sep } from 'node:path';
+import { extname, resolve } from 'node:path';
 
 const root = process.cwd();
 const url = process.env.SUPABASE_URL?.replace(/\/$/, '');
 const key = process.env.SUPABASE_PUBLISHABLE_KEY;
+// The only files the browser needs. Everything else (.env, .git, source) is never served.
+const publicFiles = { '/': 'index.html', '/index.html': 'index.html', '/supabase-ui.js': 'supabase-ui.js' };
 const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 
 async function supabase(path, { method = 'GET', token, body, prefer } = {}) {
-  if (!url || !key) throw Object.assign(new Error('Supabase is not configured. Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to .env.local.'), { status: 503 });
+  if (!url || !key) throw Object.assign(new Error('Supabase is not configured. Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to .env.'), { status: 503 });
   const headers = { apikey: key, Authorization: `Bearer ${token || key}`, Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (prefer) headers.Prefer = prefer;
@@ -53,13 +55,16 @@ const server = createServer(async (req, res) => {
       return json(res, 404, { error: 'Not found' });
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Method not allowed' });
-    const requested = path === '/' ? 'index.html' : decodeURIComponent(path.slice(1));
-    const file = resolve(root, requested);
-    if (file !== root && !file.startsWith(root + sep)) return json(res, 403, { error: 'Forbidden' });
+    if (!Object.hasOwn(publicFiles, path)) return json(res, 404, { error: 'Not found' });
+    const file = resolve(root, publicFiles[path]);
     const content = await readFile(file);
     res.writeHead(200, { 'Content-Type': mime[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(req.method === 'HEAD' ? undefined : content);
-  } catch (error) { json(res, error.status || 500, { error: error.message || 'Server error' }); }
+  } catch (error) {
+    const status = error.status || 500;
+    if (!error.status) console.error(error); // details stay in the server log, not in the response
+    json(res, status, { error: error.status ? error.message : 'Server error' });
+  }
 });
 
 const port = Number(process.env.PORT || 8000);

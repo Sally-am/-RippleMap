@@ -1,38 +1,92 @@
-# RippleMap demo
+# RippleMap
 
-RippleMap is a fictional change intelligence demo. It runs without Supabase credentials, login, or network access; the included sample scenario is illustrative and does not represent validated business results.
+A prototype that shows what else a business policy change touches: processes, teams, systems, controls, measures and the work needed before rollout.
 
-## Run locally
+**Status:** prototype with one fictional scenario. It does not analyse new documents and it does not call an AI model. All findings, ratings and estimates are written into the demo to show the method.
 
-From this project folder:
+![Executive dashboard](docs/screenshots/dashboard.png)
 
-```powershell
+## The problem
+
+A one-line rule change (here, raising the withdrawal amount that needs extra manager approval from $5,000 to $10,000) can affect procedures, system rules, controls, training and reporting. RippleMap puts those effects, their evidence status and the next actions in one place, so a team can see what is known, what is assumed and what is still missing before approving the change.
+
+## What you can do in it
+
+| Screen | What it shows |
+|---|---|
+| Executive dashboard | Four indices, the measures that have estimates, top risks |
+| Change analysis | Old and new policy wording, facts separated from inferences |
+| Impact analysis | Measure table, risk register with adjustable probability and severity, finding register with filters |
+| Impact map | 11 connected business areas, each with evidence status and a recommended action |
+| Action plan and readiness | Eight prerequisites; marking them complete updates readiness |
+| Executive summary | A printable brief with the decisions management needs to make |
+
+![Risk register](docs/screenshots/risk-register.png)
+![Impact map](docs/screenshots/impact-map.png)
+
+## Run it
+
+Needs Node.js 22.9 or newer. There is nothing to install.
+
+```bash
 node --env-file-if-exists=.env server.mjs
 ```
 
-Open [http://localhost:8000](http://localhost:8000). Stop with Ctrl+C. The app binds to `0.0.0.0` for preview compatibility. Without `.env`, the demo remains available in demo-only mode.
+Open http://localhost:8000. The demo works without an account or a database. The server listens on all network interfaces (`0.0.0.0`), so others on your network can reach it while it runs.
 
-## Configure optional Supabase sync
+## Test it
 
-1. In this project folder, copy `.env.example` to `.env`.
-2. In Supabase Dashboard, open **Project Settings → API**. Copy **Project URL** to `SUPABASE_URL` and the **Publishable key** (starts with `sb_publishable_`) to `SUPABASE_PUBLISHABLE_KEY` in `.env`. Do not use a service-role/secret key. `.env` is git-ignored; do not paste credentials into chat or `index.html`.
-3. In the Supabase Dashboard, open **SQL Editor**, paste and run `supabase/migrations/202612100001_ripplemap_workspace.sql`.
-4. In **Authentication → Providers → Email**, ensure Email is enabled. If email confirmation is enabled, confirm the sign-up link before signing in.
-5. Restart the server using `node --env-file-if-exists=.env server.mjs`. In RippleMap, choose **Supabase sync**, create/sign into an account, click **Save this demo**, then **Load saved demo**. The UI reports success only for each completed request. A read and write must both succeed before describing the database as connected.
+```bash
+node --test
+```
 
-The browser talks to this local Node API. The publishable key is read server-side from environment variables and is never inserted into `index.html`; authenticated user access tokens are forwarded to Supabase so RLS scopes each row to `auth.uid()`. The SQL migration grants authenticated users only select/insert/update on their own row; anonymous access is revoked.
+This runs `server.test.mjs` (the server never hands out settings or source files; the workspace needs a signed-in user) and `smoke-test.cjs` (the page script parses, the calculations behave, all six screens exist).
 
-## Demo path
+## How it works
 
-1. Start on Executive dashboard and review the four provisional indicators.
-2. Select Analyze a business change; inspect old and proposed policy text.
-3. Run through AI impact analysis, KPI measurement and the risk register.
-4. Open Impact map and select connected business areas.
-5. In Action plan & readiness, toggle suggested actions to see readiness update.
-6. Review or print Executive summary.
+```mermaid
+flowchart LR
+    B[Browser: index.html] -->|action ticks| L[(localStorage)]
+    B -->|sign in, save, load| N[Node server: server.mjs]
+    N -->|publishable key and user token| S[(Supabase: Auth and Postgres)]
+```
 
-## Evidence and limitations
+| Endpoint | Purpose | Needs sign-in |
+|---|---|---|
+| `GET /api/status` | Says whether a database is configured | No |
+| `POST /api/auth/signup`, `POST /api/auth/login` | Email and password, passed to Supabase Auth | No |
+| `GET /api/workspace` | Returns your saved state | Yes, `Authorization: Bearer <token>` |
+| `PUT /api/workspace` | Saves `{ "payload": { ... } }`, up to about 1 MB | Yes |
 
-The only documented facts are the two policy threshold statements in the fictional scenario. Business dependencies, risks, expected KPI movement, ratings and actions are demo inferences or illustrative assessments requiring human validation. Sample processing values and indexed charts are explicitly fictional. Actual measurements are unavailable; the app does not claim realized savings, risk reduction, causation, regulatory compliance or implementation approval.
+Error codes used: 400 bad input, 401 not signed in or session expired, 403 refused by the database, 404 unknown path, 405 wrong method, 413 body too large, 500 server error, 503 database not configured.
 
-No live Supabase read or write has been performed for this project yet. Database setup is complete only after the user configures local values, applies the migration, signs in, and verifies both save and load in the app.
+## Security decisions
+
+- The server serves only `index.html` and `supabase-ui.js`. Everything else returns 404.
+- The database uses Row Level Security, so a signed-in user can read and write only their own row. Anonymous access is revoked.
+- The publishable key is read by the server from environment variables. No service-role key is used.
+- Server errors are logged on the server and not described to the caller.
+
+## Optional: save to Supabase
+
+1. Copy `.env.example` to `.env` and fill in your project URL and publishable key. Never use a service-role or secret key. `.env` is ignored by git.
+2. Run `supabase/migrations/202612100001_ripplemap_workspace.sql` in the Supabase SQL Editor.
+3. Enable the Email provider under Authentication.
+4. Restart the server, choose **Supabase sync**, sign in, then **Save this demo** and **Load saved demo**.
+
+Only the action ticks are saved.
+
+## Limitations
+
+- One fictional scenario; no company data, no measured results, no claim of savings or compliance.
+- Risk ratings and "Validate finding" marks reset when the page reloads.
+- The session is not refreshed: after it expires you sign in again. The token is kept in `localStorage`.
+- No rate limiting. Do not put the server on the public internet as it is.
+- Saving has been tried against a real database; a full save-then-load check has not been recorded.
+
+## Possible next steps
+
+1. Let a user paste their own old and new policy wording.
+2. Draft impacts with an AI model, clearly labelled, with a person approving each one.
+3. Keep risk ratings and review marks between visits.
+4. Add a written API specification (OpenAPI).
